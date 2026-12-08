@@ -809,8 +809,11 @@ def excerpt(fragment: str | None, n: int = 260) -> str:
 def collect_blogs(http: Http, roster: Roster, out: dict) -> None:
     cutoff = f"{START_YEAR}-01-01"
     seen = set()
+    # The newest feed pages are always fetched again (the cached copy is only
+    # a fallback when the site fails): a post recategorised as PostgreSQL, or
+    # a rerun right after publishing, must show up on the next run.
     for page in range(1, 80):
-        items = list(rss_items(http.get(PERCONA_BLOG_FEED.format(page=page), max_age_days=0.1 if page <= 5 else 14)))
+        items = list(rss_items(http.get(PERCONA_BLOG_FEED.format(page=page), max_age_days=0 if page <= 5 else 14)))
         if not items:
             break
         oldest = None
@@ -830,7 +833,7 @@ def collect_blogs(http: Http, roster: Roster, out: dict) -> None:
         if oldest and oldest < cutoff:
             break
     n1 = len(out["posts"])
-    for it in rss_items(http.get(COMMUNITY_BLOG_FEED)):
+    for it in rss_items(http.get(COMMUNITY_BLOG_FEED, max_age_days=0)):
         cats = {(c.text or "").strip().lower() for c in it.findall("category")}
         link, day = it.findtext("link"), parse_date(it.findtext("pubDate"))
         if not cats & COMMUNITY_PG_CATEGORIES or not link or "/blog/" not in link or not day or day < cutoff or link in seen:
