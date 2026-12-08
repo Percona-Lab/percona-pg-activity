@@ -809,11 +809,13 @@ def excerpt(fragment: str | None, n: int = 260) -> str:
 def collect_blogs(http: Http, roster: Roster, out: dict) -> None:
     cutoff = f"{START_YEAR}-01-01"
     seen = set()
-    # The newest feed pages are always fetched again (the cached copy is only
-    # a fallback when the site fails): a post recategorised as PostgreSQL, or
-    # a rerun right after publishing, must show up on the next run.
+    # Every feed page is fetched again on each run (the cached copy is only a
+    # fallback when the site fails). Caching some pages does not work: each
+    # new post shifts all older ones one place down, so an old copy of page 6
+    # no longer starts where today's page 5 ends and the posts in between are
+    # lost. A post recategorised as PostgreSQL must also show up on the next run.
     for page in range(1, 80):
-        items = list(rss_items(http.get(PERCONA_BLOG_FEED.format(page=page), max_age_days=0 if page <= 5 else 14)))
+        items = list(rss_items(http.get(PERCONA_BLOG_FEED.format(page=page), max_age_days=0)))
         if not items:
             break
         oldest = None
